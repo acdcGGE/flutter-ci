@@ -483,6 +483,7 @@ jobs:
             --no-build-embedder-examples \
             --no-enable-unittests \
             --enable-minimal-linux \
+            ${{ matrix.cpu && '--enable-fontconfig' || '' }} \
             --no-goma \
             ${{ matrix.unoptimized && '--unoptimized' || ''}} \
             ${{ matrix.nostripped && '--no-stripped' || ''}} \
