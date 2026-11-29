@@ -1,3 +1,52 @@
+From 603a0466e2454e4f257e7d80d7bc847612e9a6e7 Mon Sep 17 00:00:00 2001
+From: acdcGGE <acdcGGE@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 19:07:14 +0800
+Subject: [PATCH] feat: loong64 support ported to Flutter 3.50.1
+
+---
+ DEPS                                          |   9 +-
+ bin/internal/update_dart_sdk.sh               |   3 +
+ engine/src/build/config/BUILDCONFIG.gn        |  16 +-
+ engine/src/build/config/arm.gni               |  27 +---
+ engine/src/build/config/compiler/BUILD.gn     | 112 +++++++++----
+ engine/src/build/config/sysroot.gni           |   8 +
+ .../linux/sysroot_scripts/install-sysroot.py  |   3 +-
+ .../build/linux/sysroot_scripts/sysroots.json |   6 +
+ engine/src/build/toolchain/linux/BUILD.gn     |  54 ++++++-
+ engine/src/build/toolchain/win/BUILD.gn       |  34 ++--
+ engine/src/build_overrides/vulkan_headers.gni |   4 +-
+ engine/src/flutter/BUILD.gn                   |  11 ++
+ engine/src/flutter/assets/native_assets.cc    |   2 +
+ engine/src/flutter/fml/build_config.h         |   5 +
+ engine/src/flutter/lib/snapshot/BUILD.gn      |   4 +-
+ .../flutter/shell/platform/android/BUILD.gn   |   2 +-
+ .../src/flutter/shell/platform/linux/BUILD.gn |   4 +-
+ .../linux/fl_accessibility_handler_test.cc    |   4 +-
+ .../platform/linux/fl_view_accessible.cc      |   4 +-
+ engine/src/flutter/skia/BUILD.gn              |   8 +
+ .../third_party/tonic/common/build_config.h   |   5 +
+ .../tools/engine_tool/test/src/utils.dart     |   1 +
+ engine/src/flutter/tools/gn                   |  22 ++-
+ packages/flutter_tools/lib/src/artifacts.dart |  13 ++
+ .../flutter_tools/lib/src/base/build.dart     |   1 +
+ packages/flutter_tools/lib/src/base/os.dart   |   3 +
+ .../flutter_tools/lib/src/build_info.dart     |   9 +-
+ .../lib/src/build_system/targets/common.dart  |   1 +
+ .../lib/src/commands/assemble.dart            |   3 +
+ .../lib/src/commands/build_bundle.dart        |   1 +
+ .../lib/src/commands/build_linux.dart         |  10 ++
+ packages/flutter_tools/lib/src/features.dart  |  14 ++
+ .../lib/src/flutter_features.dart             |   3 +
+ .../src/isolated/native_assets/targets.dart   |   1 +
+ .../lib/src/linux/build_linux.dart            |   5 +
+ .../lib/src/linux/linux_device.dart           |   2 +
+ .../hermetic/build_linux_test.dart            | 151 ++++++++++++++++++
+ .../test/general.shard/base/os_test.dart      |   8 +
+ .../targets/dart_plugin_registrant_test.dart  |   1 +
+ .../general.shard/flutter_validator_test.dart |   3 +
+ packages/flutter_tools/test/src/fakes.dart    |   6 +
+ 41 files changed, 486 insertions(+), 97 deletions(-)
+
 diff --git a/DEPS b/DEPS
 index c6ad3aa..ad5493a 100644
 --- a/DEPS
@@ -1412,3 +1461,6 @@ index 4287c86..4d903dd 100644
      riscv64,
      macOSArm64Only,
      hcpp,
+-- 
+2.56.1
+
