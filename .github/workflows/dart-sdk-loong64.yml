@@ -23,7 +23,14 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++ g++-loongarch64-linux-gnu ninja-build python3 curl git xz-utils unzip qemu-user-static
+          sudo apt-get install -y g++ g++-loongarch64-linux-gnu ninja-build python3 curl git xz-utils unzip binfmt-support
+          sudo apt-get install -y qemu-user || sudo apt-get install -y qemu-user-static
+          which qemu-loongarch64
+          if [ ! -e /proc/sys/fs/binfmt_misc/qemu-loongarch64 ]; then
+            sudo mount binfmt_misc -t binfmt_misc /proc/sys/fs/binfmt_misc 2>/dev/null || true
+            echo ':qemu-loongarch64:M::\x7f\x45\x4c\x46\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x02\x01:\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff:/usr/bin/qemu-loongarch64:OC' | sudo tee /proc/sys/fs/binfmt_misc/register || true
+          fi
+          ls /proc/sys/fs/binfmt_misc/ | head
 
       - name: Show cross runtime
         run: |
