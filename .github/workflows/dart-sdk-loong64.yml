@@ -1,0 +1,48 @@
+name: Build Dart SDK for linux-loong64
+
+on:
+  workflow_dispatch:
+    inputs:
+      sdk-ref:
+        description: acdcGGE/sdk branch to build
+        required: true
+        default: loong64-3.14.0
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ g++-loongarch64-linux-gnu ninja-build python3 curl git xz-utils
+
+      - name: Clone depot_tools
+        run: |
+          git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git ./depot_tools
+          echo "$PWD/depot_tools" >> "$GITHUB_PATH"
+
+      - name: Sync Dart sources
+        run: |
+          mkdir -p dart && cd dart
+          gclient config --name sdk https://github.com/acdcGGE/sdk.git@${{ inputs.sdk-ref }}
+          gclient sync --no-history -D
+
+      - name: Build SDK
+        working-directory: dart/sdk
+        run: |
+          ./tools/build.py --no-clang --mode release --arch loong64 create_sdk
+
+      - name: Package
+        working-directory: dart/sdk
+        run: |
+          SDK_DIR=$(find out -maxdepth 2 -type d -name dart-sdk | head -1)
+          echo "SDK_DIR=$SDK_DIR"
+          tar -czf "$GITHUB_WORKSPACE/dartsdk-linux-loong64-release.tar.gz" -C "$(dirname "$SDK_DIR")" dart-sdk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dartsdk-linux-loong64-release
+          path: dartsdk-linux-loong64-release.tar.gz
+          if-no-files-found: error
