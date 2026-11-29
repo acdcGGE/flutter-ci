@@ -1,0 +1,107 @@
+name: loong64 GTK engine with fontconfig
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine-ref:
+        description: Flutter engine commit
+        required: true
+        default: 06a2e2a110089dff50fe635cffd2a61e1b24fbcd
+      runtime-mode:
+        description: release / profile / debug
+        required: true
+        default: release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Clone depot_tools
+        run: |
+          git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git ./depot_tools
+          echo "$PWD/depot_tools" >> "$GITHUB_PATH"
+
+      - name: Configure gclient
+        run: |
+          mkdir -p flutter
+          cp dot-gclient.py flutter/.gclient
+
+      - name: Sync sources
+        working-directory: flutter
+        env:
+          DEPOT_TOOLS_UPDATE: 1
+        run: |
+          gclient sync --no-history --shallow --revision .@${{ inputs.engine-ref }} -R -D
+
+      - name: Apply Flutter patches
+        run: |
+          (cd workflow_tool && dart pub get)
+          dart run workflow_tool/bin/patch.dart apply \
+            "$PWD/patches/patches.json" "$PWD/flutter"
+
+      - name: Sync patched dependencies
+        working-directory: flutter
+        run: |
+          gclient sync --no-history --shallow --nohooks -R -D
+
+      - name: Install LoongArch-capable clang
+        run: |
+          clang_dir="$PWD/flutter/engine/src/flutter/buildtools/linux-x64/clang"
+          rm -rf "$clang_dir"
+          mkdir -p "$clang_dir"
+          wget -qO - https://github.com/dart-loong64/buildtools/releases/latest/download/clang-linux-x64.tar.xz | tar -xJ -C "$clang_dir"
+
+      - name: Apply Dart patches
+        run: |
+          dart run workflow_tool/bin/patch.dart apply \
+            "$PWD/patches/dart.json" "$PWD/flutter"
+
+      - name: Install linux sysroots
+        working-directory: flutter/engine/src/build/linux/sysroot_scripts
+        run: |
+          ./install-sysroot.py --arch=amd64
+          ./install-sysroot.py --arch=loong64
+
+      - name: Configure engine
+        working-directory: flutter/engine/src
+        run: |
+          ./flutter/tools/gn \
+            --target-os linux \
+            --linux-cpu loong64 \
+            --runtime-mode ${{ inputs.runtime-mode }} \
+            --target-dir build \
+            --no-build-glfw-shell \
+            --no-build-embedder-examples \
+            --no-enable-unittests \
+            --enable-fontconfig \
+            --no-goma \
+            --no-stripped
+
+      - name: Build flutter_linux_gtk
+        working-directory: flutter/engine/src
+        run: |
+          ninja -C out/build flutter_linux_gtk
+
+      - name: Verify fontconfig linkage
+        working-directory: flutter/engine/src
+        run: |
+          SO=$(find out/build -name libflutter_linux_gtk.so | head -1)
+          readelf -d "$SO" | grep -i fontconfig
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libflutter_linux_gtk-loong64-${{ inputs.runtime-mode }}
+          path: flutter/engine/src/out/build/libflutter_linux_gtk.so
+          if-no-files-found: error
