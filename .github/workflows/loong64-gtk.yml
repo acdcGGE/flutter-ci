@@ -76,8 +76,11 @@ jobs:
       - name: Install linux sysroots
         working-directory: flutter/engine/src/build/linux/sysroot_scripts
         run: |
+          ./install-sysroot.py --arch=arm
+          ./install-sysroot.py --arch=arm64
           ./install-sysroot.py --arch=amd64
           ./install-sysroot.py --arch=loong64
+          ./install-sysroot.py --arch=riscv64
 
       - name: Configure engine
         working-directory: flutter/engine/src
