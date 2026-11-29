@@ -1,0 +1,167 @@
+name: Build Flutter SDK for linux-loong64
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine-ref:
+        description: Flutter commit providing the engine sources
+        required: true
+        default: 4d35714800b9266b6693a58e1225ecd7e9e45ed7
+      sdk-ref:
+        description: acdcGGE/sdk branch providing Dart 3.14 for loong64
+        required: true
+        default: loong64-3.14.0
+      release-tag:
+        description: Release tag to publish
+        required: true
+        default: loong64-3.50.1
+
+jobs:
+  dart-sdk:
+    uses: ./.github/workflows/dart-sdk-loong64.yml
+    with:
+      sdk-ref: ${{ inputs.sdk-ref }}
+
+  engine:
+    uses: ./.github/workflows/loong64-engine-archives.yml
+    with:
+      engine-ref: ${{ inputs.engine-ref }}
+
+  assemble:
+    needs: [dart-sdk, engine]
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download engine archives
+        uses: actions/download-artifact@v4
+        with:
+          path: arts
+          pattern: engine-archives-loong64-*
+
+      - name: Download Dart SDK
+        uses: actions/download-artifact@v4
+        with:
+          name: dartsdk-linux-loong64-release
+          path: dart-sdk-art
+
+      - name: Install runtime tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-loongarch64-linux-gnu qemu-user-static binfmt-support xz-utils unzip
+          sudo update-binfmts --enable qemu-loongarch64 || true
+          ls /usr/loongarch64-linux-gnu/lib | head
+          echo "QEMU_LD_PREFIX=/usr/loongarch64-linux-gnu" >> "$GITHUB_ENV"
+
+      - name: Prepare Flutter tree
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git flutter
+          cd flutter
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git apply --exclude='engine/*' --exclude='DEPS' \
+            "$GITHUB_WORKSPACE/patches/flutter/0000-loong64-3.50.1.patch"
+          git add -A
+          git commit -q -m "loong64: port Flutter 3.50.1 to LoongArch64"
+          git tag -f 3.50.1
+          git checkout -B stable
+          git log --oneline -2
+          cat bin/internal/engine.version
+
+      - name: Install Dart SDK and engine artifacts
+        run: |
+          set -euo pipefail
+          CACHE=flutter/bin/cache
+          EA=$CACHE/artifacts/engine
+          rm -rf $CACHE/dart-sdk
+          mkdir -p $CACHE $EA/common
+          tar -xzf dart-sdk-art/dartsdk-linux-loong64-release.tar.gz -C $CACHE
+          unzip -q arts/engine-archives-loong64-debug/flutter_patched_sdk.zip -d $EA/common
+          unzip -q arts/engine-archives-loong64-release/flutter_patched_sdk_product.zip -d $EA/common
+          unzip -q arts/engine-archives-loong64-debug/linux-loong64-debug/linux-loong64-flutter-gtk.zip -d $EA/linux-loong64
+          unzip -q arts/engine-archives-loong64-profile/linux-loong64-profile/linux-loong64-flutter-gtk.zip -d $EA/linux-loong64-profile
+          unzip -q arts/engine-archives-loong64-release/linux-loong64-release/linux-loong64-flutter-gtk.zip -d $EA/linux-loong64-release
+          unzip -q arts/engine-archives-loong64-debug/linux-loong64/artifacts.zip -d $EA/linux-loong64
+          unzip -q arts/engine-archives-loong64-debug/linux-loong64/font-subset.zip -d $EA/linux-loong64
+          chmod +x $EA/linux-loong64/gen_snapshot $EA/linux-loong64/flutter_tester \
+            $EA/linux-loong64/impellerc $EA/linux-loong64/font-subset \
+            $EA/linux-loong64-release/gen_snapshot $EA/linux-loong64-profile/gen_snapshot
+          ls -la $EA/linux-loong64 $EA/linux-loong64-release $EA/common
+
+      - name: Download architecture independent packages
+        run: |
+          set -euo pipefail
+          ENGINE=$(cat flutter/bin/internal/engine.version)
+          BASE="https://storage.googleapis.com/flutter_infra_release/flutter/$ENGINE"
+          mkdir -p flutter/bin/cache/pkg
+          for p in sky_engine flutter_gpu; do
+            curl -fsSL -o "/tmp/$p.zip" "$BASE/$p.zip"
+            unzip -q "/tmp/$p.zip" -d flutter/bin/cache/pkg
+          done
+          ls flutter/bin/cache/pkg
+
+      - name: Write cache stamps
+        run: |
+          set -euo pipefail
+          ENGINE=$(cat flutter/bin/internal/engine.version)
+          cd flutter/bin/cache
+          for s in engine-dart-sdk engine_stamp flutter_sdk linux-sdk font-subset; do
+            echo "$ENGINE" > "$s.stamp"
+          done
+          ls -la *.stamp
+
+      - name: Verify loong64 Dart SDK
+        run: |
+          set -x
+          DART=flutter/bin/cache/dart-sdk/bin/dart
+          file "$DART" flutter/bin/cache/dart-sdk/bin/utils/gen_snapshot
+          qemu-loongarch64 "$DART" --version
+          "$DART" --version
+
+      - name: Build flutter_tools snapshot
+        run: |
+          set -x
+          cd flutter
+          ./bin/flutter --version
+
+      - name: Smoke test
+        run: |
+          set -x
+          cd flutter
+          ./bin/flutter config --no-analytics
+          ./bin/flutter doctor -v || true
+          ./bin/flutter create /tmp/hello
+          cd /tmp/hello
+          "$GITHUB_WORKSPACE/flutter/bin/flutter" build bundle
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          tar -cJf "flutter_linux_loong64_3.50.1.tar.xz" flutter
+          sha256sum "flutter_linux_loong64_3.50.1.tar.xz" > SHA256SUMS
+          ls -la flutter_linux_loong64_3.50.1.tar.xz
+          cat SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flutter-sdk-loong64
+          path: |
+            flutter_linux_loong64_3.50.1.tar.xz
+            SHA256SUMS
+          if-no-files-found: error
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "${{ inputs.release-tag }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && \
+            gh release delete "${{ inputs.release-tag }}" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create "${{ inputs.release-tag }}" \
+            "flutter_linux_loong64_3.50.1.tar.xz" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Flutter 3.50.1 for linux-loong64" \
+            --notes "Flutter 3.50.1 SDK built for LoongArch 64 (linux-loong64)." 
