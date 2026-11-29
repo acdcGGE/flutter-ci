@@ -28,10 +28,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build
-          for p in libxml2t64 libxml2 libxml2-16; do
-            sudo apt-get install -y "$p" && break || true
-          done
-          ldconfig -p | grep "libxml2.so.2"
+
+      - name: Install libxml2.so.2 for prebuilt clang
+        run: |
+          FILE=$(curl -fsSL http://archive.ubuntu.com/ubuntu/dists/jammy-updates/main/binary-amd64/Packages.gz \
+            | gzip -dc | awk '/^Package: libxml2$/ {f=1} f && /^Filename:/ {print $2; exit}')
+          echo "package: $FILE"
+          curl -fsSLo /tmp/libxml2.deb "http://archive.ubuntu.com/ubuntu/$FILE"
+          dpkg-deb -x /tmp/libxml2.deb /tmp/libxml2-old
+          sudo mkdir -p /opt/libxml2-compat
+          sudo cp /tmp/libxml2-old/usr/lib/x86_64-linux-gnu/libxml2.so.2* /opt/libxml2-compat/
+          echo "LD_LIBRARY_PATH=/opt/libxml2-compat" >> "$GITHUB_ENV"
 
       - uses: dart-lang/setup-dart@v1
         with:
