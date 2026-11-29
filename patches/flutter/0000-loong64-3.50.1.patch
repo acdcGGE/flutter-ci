@@ -1,4 +1,4 @@
-From 603a0466e2454e4f257e7d80d7bc847612e9a6e7 Mon Sep 17 00:00:00 2001
+From a14afa5ce55c47f57e479b7db634582b7afef651 Mon Sep 17 00:00:00 2001
 From: acdcGGE <acdcGGE@users.noreply.github.com>
 Date: Sun, 29 Nov 2026 19:07:14 +0800
 Subject: [PATCH] feat: loong64 support ported to Flutter 3.50.1
@@ -48,7 +48,7 @@ Subject: [PATCH] feat: loong64 support ported to Flutter 3.50.1
  41 files changed, 486 insertions(+), 97 deletions(-)
 
 diff --git a/DEPS b/DEPS
-index c6ad3aa..ad5493a 100644
+index c6ad3aa..1838ab2 100644
 --- a/DEPS
 +++ b/DEPS
 @@ -60,7 +60,7 @@ vars = {
@@ -80,7 +80,7 @@ index c6ad3aa..ad5493a 100644
  
    'engine/src/flutter/third_party/dart':
 -   Var('dart_git') + '/sdk.git' + '@' + Var('dart_revision'),
-+   'https://github.com/dart-loong64/sdk' + '@' + '78b291170b8b0933c7775c405da9b74e35a14cbd',
++   'https://github.com/acdcGGE/sdk.git' + '@' + 'b37422e39e201d1e406de894dadabaf3a1b4794b',
  
    # WARNING: Unused Dart dependencies in the list below till "WARNING:" marker are removed automatically - see create_updated_flutter_deps.py.
  
