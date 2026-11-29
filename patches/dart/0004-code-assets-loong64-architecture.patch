@@ -1,0 +1,43 @@
+From 4abdb0a9c210a91549574428123ccd6f0d39a22b Mon Sep 17 00:00:00 2001
+From: acdc <acdc@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 07:14:25 +0800
+Subject: [PATCH] feat(code_assets): add loong64 architecture
+
+---
+ pkgs/code_assets/lib/src/code_assets/architecture.dart | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/pkgs/code_assets/lib/src/code_assets/architecture.dart b/pkgs/code_assets/lib/src/code_assets/architecture.dart
+index 7fe3028..eacf8b9 100644
+--- a/pkgs/code_assets/lib/src/code_assets/architecture.dart
++++ b/pkgs/code_assets/lib/src/code_assets/architecture.dart
+@@ -30,6 +30,10 @@ final class Architecture {
+   /// The [IA-32](https://en.wikipedia.org/wiki/IA-32) architecture.
+   static const Architecture ia32 = Architecture._('ia32');
+ 
++  /// The [LoongArch](https://loongson.github.io/LoongArch-Documentation/)
++  /// 64 bit architecture.
++  static const Architecture loong64 = Architecture._('loong64');
++
+   /// The [RISC-V](https://en.wikipedia.org/wiki/RISC-V) 32 bit architecture.
+   static const Architecture riscv32 = Architecture._('riscv32');
+ 
+@@ -45,6 +49,7 @@ final class Architecture {
+     arm64,
+     arm64e,
+     ia32,
++    loong64,
+     riscv32,
+     riscv64,
+     x64,
+@@ -65,6 +70,7 @@ final class Architecture {
+     Abi.linuxArm: Architecture.arm,
+     Abi.linuxArm64: Architecture.arm64,
+     Abi.linuxIA32: Architecture.ia32,
++    Abi.linuxLoong64: Architecture.loong64,
+     Abi.linuxRiscv32: Architecture.riscv32,
+     Abi.linuxRiscv64: Architecture.riscv64,
+     Abi.linuxX64: Architecture.x64,
+-- 
+2.56.1
+

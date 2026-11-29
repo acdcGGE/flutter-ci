@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
+      - uses: actions/checkout@v4
+
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -47,6 +49,12 @@ jobs:
           mkdir -p dart && cd dart
           gclient config --name sdk https://github.com/acdcGGE/sdk.git@${{ inputs.sdk-ref }}
           gclient sync --no-history -D
+
+      - name: Patch third-party packages for loong64
+        run: |
+          cd dart/sdk/third_party/pkg/native
+          git apply "$GITHUB_WORKSPACE/patches/dart/0004-code-assets-loong64-architecture.patch"
+          grep -n "loong64" pkgs/code_assets/lib/src/code_assets/architecture.dart
 
       - name: Build SDK
         working-directory: dart/sdk
