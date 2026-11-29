@@ -31,10 +31,18 @@ jobs:
 
       - name: Install jammy runtime libs for prebuilt clang
         run: |
-          BASE=$(grep -h -m1 '^URIs:' /etc/apt/sources.list.d/*.sources 2>/dev/null | awk '{print $2}')
-          if [ -z "$BASE" ]; then
-            BASE=$(grep -h -m1 '^deb ' /etc/apt/sources.list 2>/dev/null | awk '{print $2}')
-          fi
+          CAND=$(grep -h -m1 '^URIs:' /etc/apt/sources.list.d/*.sources 2>/dev/null | awk '{print $2}')
+          case "$CAND" in
+            mirror+file:*) CAND=$(cat "${CAND#mirror+file:}") ;;
+          esac
+          BASE=""
+          for b in $CAND; do
+            if curl -fsSL "$b/dists/jammy/main/binary-amd64/Packages.gz" -o /tmp/p.gz; then
+              BASE="$b"
+              break
+            fi
+          done
+          [ -n "$BASE" ] || { echo "no reachable jammy mirror"; exit 1; }
           echo "mirror: $BASE"
           > /tmp/Packages
           for pocket in jammy jammy-updates; do
