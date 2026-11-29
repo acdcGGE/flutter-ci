@@ -1,4 +1,4 @@
-From bfae351ad64e2f5a36535a88b5b064f5a31d72e1 Mon Sep 17 00:00:00 2001
+From 0d0d32160cb8289dec7f1a5ef968befc189458f0 Mon Sep 17 00:00:00 2001
 From: acdcGGE <acdcGGE@users.noreply.github.com>
 Date: Sun, 29 Nov 2026 19:07:14 +0800
 Subject: [PATCH] feat: loong64 support ported to Flutter 3.50.1
@@ -48,7 +48,7 @@ Subject: [PATCH] feat: loong64 support ported to Flutter 3.50.1
  41 files changed, 487 insertions(+), 97 deletions(-)
 
 diff --git a/DEPS b/DEPS
-index c6ad3aa..9bdf78c 100644
+index c6ad3aa774..3482a9f119 100644
 --- a/DEPS
 +++ b/DEPS
 @@ -60,7 +60,7 @@ vars = {
@@ -80,7 +80,7 @@ index c6ad3aa..9bdf78c 100644
  
    'engine/src/flutter/third_party/dart':
 -   Var('dart_git') + '/sdk.git' + '@' + Var('dart_revision'),
-+   'https://github.com/acdcGGE/sdk.git' + '@' + '74a29493299c3820e4581ad17ed1db226c0b3208',
++   'https://github.com/acdcGGE/sdk.git' + '@' + '44173dbcbefb967cd67222dea1612fa4b7707fda',
  
    # WARNING: Unused Dart dependencies in the list below till "WARNING:" marker are removed automatically - see create_updated_flutter_deps.py.
  
@@ -95,7 +95,7 @@ index c6ad3aa..9bdf78c 100644
    'engine/src/flutter/third_party/libwebp':
     Var('chromium_git') + '/webm/libwebp.git' + '@' + 'ca332209cb5567c9b249c86788cb2dbf8847e760', # 1.3.2
 diff --git a/bin/internal/update_dart_sdk.sh b/bin/internal/update_dart_sdk.sh
-index 080a41c..34b7da2 100755
+index 080a41c900..34b7da2946 100755
 --- a/bin/internal/update_dart_sdk.sh
 +++ b/bin/internal/update_dart_sdk.sh
 @@ -93,6 +93,9 @@ if [ ! -f "$ENGINE_STAMP" ] || [ "$ENGINE_VERSION" != "$(< "$ENGINE_STAMP")" ];
@@ -109,7 +109,7 @@ index 080a41c..34b7da2 100755
          ARCH="riscv64"
          ;;
 diff --git a/engine/src/build/config/BUILDCONFIG.gn b/engine/src/build/config/BUILDCONFIG.gn
-index a6c8100..868116b 100644
+index a6c8100d43..868116b75b 100644
 --- a/engine/src/build/config/BUILDCONFIG.gn
 +++ b/engine/src/build/config/BUILDCONFIG.gn
 @@ -585,16 +585,22 @@ if (custom_toolchain != "") {
@@ -141,7 +141,7 @@ index a6c8100..868116b 100644
    host_toolchain = "//build/toolchain/mac:clang_$host_cpu"
    set_default_toolchain("//build/toolchain/mac:clang_$current_cpu")
 diff --git a/engine/src/build/config/arm.gni b/engine/src/build/config/arm.gni
-index 02834cd..a2897ea 100644
+index 02834cd5fc..a2897ea9e8 100644
 --- a/engine/src/build/config/arm.gni
 +++ b/engine/src/build/config/arm.gni
 @@ -22,8 +22,15 @@ if (current_cpu == "arm" || current_cpu == "arm64") {
@@ -188,7 +188,7 @@ index 02834cd..a2897ea 100644
        arm_float_abi = "softfp"
      }
 diff --git a/engine/src/build/config/compiler/BUILD.gn b/engine/src/build/config/compiler/BUILD.gn
-index ad938db..0d30cb3 100644
+index ad938db237..0d30cb3d5d 100644
 --- a/engine/src/build/config/compiler/BUILD.gn
 +++ b/engine/src/build/config/compiler/BUILD.gn
 @@ -4,7 +4,7 @@
@@ -355,7 +355,7 @@ index ad938db..0d30cb3 100644
    }
  }
 diff --git a/engine/src/build/config/sysroot.gni b/engine/src/build/config/sysroot.gni
-index 12c8df9..1a0eec3 100644
+index 12c8df99f4..1a0eec334e 100644
 --- a/engine/src/build/config/sysroot.gni
 +++ b/engine/src/build/config/sysroot.gni
 @@ -28,9 +28,17 @@ if (current_toolchain == default_toolchain && target_sysroot != "") {
@@ -377,7 +377,7 @@ index 12c8df9..1a0eec3 100644
      assert(
          exec_script("//build/dir_exists.py", [ sysroot ], "string") == "True",
 diff --git a/engine/src/build/linux/sysroot_scripts/install-sysroot.py b/engine/src/build/linux/sysroot_scripts/install-sysroot.py
-index 2d4cea9..9f83912 100755
+index 2d4cea9342..9f83912239 100755
 --- a/engine/src/build/linux/sysroot_scripts/install-sysroot.py
 +++ b/engine/src/build/linux/sysroot_scripts/install-sysroot.py
 @@ -29,7 +29,7 @@ from urllib.request import urlopen
@@ -398,7 +398,7 @@ index 2d4cea9..9f83912 100755
  }
  DEFAULT_SYSROOTS_PATH = os.path.join(os.path.relpath(SCRIPT_DIR, SRC_DIR),
 diff --git a/engine/src/build/linux/sysroot_scripts/sysroots.json b/engine/src/build/linux/sysroot_scripts/sysroots.json
-index d6093b0..6e137e8 100644
+index d6093b0071..6e137e8d01 100644
 --- a/engine/src/build/linux/sysroot_scripts/sysroots.json
 +++ b/engine/src/build/linux/sysroot_scripts/sysroots.json
 @@ -41,6 +41,12 @@
@@ -415,7 +415,7 @@ index d6093b0..6e137e8 100644
          "Sha256Sum": "5c8ef4067f41a625d81113a6292180acf4ef49a2ffe015c2779123c133b8e250",
          "SysrootDir": "debian_trixie_riscv64-sysroot",
 diff --git a/engine/src/build/toolchain/linux/BUILD.gn b/engine/src/build/toolchain/linux/BUILD.gn
-index b6db422..183410d 100644
+index b6db422f17..183410db38 100644
 --- a/engine/src/build/toolchain/linux/BUILD.gn
 +++ b/engine/src/build/toolchain/linux/BUILD.gn
 @@ -33,14 +33,20 @@ if (use_rbe) {
@@ -490,7 +490,7 @@ index b6db422..183410d 100644
    prefix = rebased_clang_dir
    asm = "${prefix}/clang"
 diff --git a/engine/src/build/toolchain/win/BUILD.gn b/engine/src/build/toolchain/win/BUILD.gn
-index 45a98b1..bab73f4 100644
+index 45a98b1ecd..bab73f4f62 100644
 --- a/engine/src/build/toolchain/win/BUILD.gn
 +++ b/engine/src/build/toolchain/win/BUILD.gn
 @@ -299,34 +299,34 @@ template("win_toolchains") {
@@ -546,7 +546,7 @@ index 45a98b1..bab73f4 100644
 -  }
  }
 diff --git a/engine/src/build_overrides/vulkan_headers.gni b/engine/src/build_overrides/vulkan_headers.gni
-index 8ef7d23..bd1868b 100644
+index 8ef7d23936..bd1868b21b 100644
 --- a/engine/src/build_overrides/vulkan_headers.gni
 +++ b/engine/src/build_overrides/vulkan_headers.gni
 @@ -6,6 +6,6 @@
@@ -559,7 +559,7 @@ index 8ef7d23..bd1868b 100644
 +  vulkan_use_wayland = false
  }
 diff --git a/engine/src/flutter/BUILD.gn b/engine/src/flutter/BUILD.gn
-index 524cc5b..6bd21b6 100644
+index 524cc5b8b1..6bd21b6c82 100644
 --- a/engine/src/flutter/BUILD.gn
 +++ b/engine/src/flutter/BUILD.gn
 @@ -103,6 +103,17 @@ group("flutter") {
@@ -581,7 +581,7 @@ index 524cc5b..6bd21b6 100644
        public_deps += [
          "//flutter/build/dart:dart_sdk",
 diff --git a/engine/src/flutter/assets/native_assets.cc b/engine/src/flutter/assets/native_assets.cc
-index 9b3ede7..1ac441a 100644
+index 9b3ede77b7..1ac441aae9 100644
 --- a/engine/src/flutter/assets/native_assets.cc
 +++ b/engine/src/flutter/assets/native_assets.cc
 @@ -15,6 +15,8 @@ namespace flutter {
@@ -594,7 +594,7 @@ index 9b3ede7..1ac441a 100644
  #define kTargetArchitectureName "x64"
  #elif defined(FML_ARCH_CPU_RISCV32)
 diff --git a/engine/src/flutter/fml/build_config.h b/engine/src/flutter/fml/build_config.h
-index aa2f0d7..87365f9 100644
+index aa2f0d7bdf..87365f9d8f 100644
 --- a/engine/src/flutter/fml/build_config.h
 +++ b/engine/src/flutter/fml/build_config.h
 @@ -95,6 +95,11 @@
@@ -610,7 +610,7 @@ index aa2f0d7..87365f9 100644
  #define FML_ARCH_CPU_RISCV_FAMILY 1
  #define FML_ARCH_CPU_RISCV32 1
 diff --git a/engine/src/flutter/lib/snapshot/BUILD.gn b/engine/src/flutter/lib/snapshot/BUILD.gn
-index d08c7d5..5dd495d 100644
+index d08c7d5fd3..5dd495d65a 100644
 --- a/engine/src/flutter/lib/snapshot/BUILD.gn
 +++ b/engine/src/flutter/lib/snapshot/BUILD.gn
 @@ -40,7 +40,7 @@ group("generate_snapshot_bins") {
@@ -632,7 +632,7 @@ index d08c7d5..5dd495d 100644
    }
  }
 diff --git a/engine/src/flutter/shell/platform/android/BUILD.gn b/engine/src/flutter/shell/platform/android/BUILD.gn
-index f4d41d4..89c1ddc 100644
+index f4d41d4d73..89c1ddcf17 100644
 --- a/engine/src/flutter/shell/platform/android/BUILD.gn
 +++ b/engine/src/flutter/shell/platform/android/BUILD.gn
 @@ -827,7 +827,7 @@ if (target_cpu != "x86") {
@@ -645,7 +645,7 @@ index f4d41d4..89c1ddc 100644
      deps = [ "$dart_src/runtime/bin:analyze_snapshot($host_toolchain)" ]
  
 diff --git a/engine/src/flutter/shell/platform/linux/BUILD.gn b/engine/src/flutter/shell/platform/linux/BUILD.gn
-index 8f9e79f..044eaee 100644
+index 8f9e79fd12..044eaeeaee 100644
 --- a/engine/src/flutter/shell/platform/linux/BUILD.gn
 +++ b/engine/src/flutter/shell/platform/linux/BUILD.gn
 @@ -372,8 +372,8 @@ zip_bundle("flutter_gtk") {
@@ -660,7 +660,7 @@ index 8f9e79f..044eaee 100644
      {
        source = "$root_build_dir/gen_snapshot"
 diff --git a/engine/src/flutter/shell/platform/linux/fl_accessibility_handler_test.cc b/engine/src/flutter/shell/platform/linux/fl_accessibility_handler_test.cc
-index 8a0a972..f2de164 100644
+index 8a0a972d2e..f2de1644c3 100644
 --- a/engine/src/flutter/shell/platform/linux/fl_accessibility_handler_test.cc
 +++ b/engine/src/flutter/shell/platform/linux/fl_accessibility_handler_test.cc
 @@ -4,9 +4,9 @@
@@ -676,7 +676,7 @@ index 8a0a972..f2de164 100644
  #include "flutter/shell/platform/linux/fl_accessibility_handler.h"
  #include "flutter/shell/platform/linux/fl_binary_messenger_private.h"
 diff --git a/engine/src/flutter/shell/platform/linux/fl_view_accessible.cc b/engine/src/flutter/shell/platform/linux/fl_view_accessible.cc
-index df3a986..5077f55 100644
+index df3a986ab9..5077f55f87 100644
 --- a/engine/src/flutter/shell/platform/linux/fl_view_accessible.cc
 +++ b/engine/src/flutter/shell/platform/linux/fl_view_accessible.cc
 @@ -4,9 +4,9 @@
@@ -692,7 +692,7 @@ index df3a986..5077f55 100644
  #include "flutter/shell/platform/linux/fl_accessible_node.h"
  #include "flutter/shell/platform/linux/fl_accessible_text_field.h"
 diff --git a/engine/src/flutter/skia/BUILD.gn b/engine/src/flutter/skia/BUILD.gn
-index b20346b..dd56da2 100644
+index b20346b3f7..dd56da2126 100644
 --- a/engine/src/flutter/skia/BUILD.gn
 +++ b/engine/src/flutter/skia/BUILD.gn
 @@ -147,6 +147,7 @@ template("opts") {
@@ -725,7 +725,7 @@ index b20346b..dd56da2 100644
      ":ndk_images",
      ":png_decode_libpng",
 diff --git a/engine/src/flutter/third_party/tonic/common/build_config.h b/engine/src/flutter/third_party/tonic/common/build_config.h
-index 7174b61..d325f76 100644
+index 7174b61816..d325f766c4 100644
 --- a/engine/src/flutter/third_party/tonic/common/build_config.h
 +++ b/engine/src/flutter/third_party/tonic/common/build_config.h
 @@ -88,6 +88,11 @@
@@ -741,7 +741,7 @@ index 7174b61..d325f76 100644
  #define ARCH_CPU_RISCV_FAMILY 1
  #define ARCH_CPU_RISCV32 1
 diff --git a/engine/src/flutter/tools/engine_tool/test/src/utils.dart b/engine/src/flutter/tools/engine_tool/test/src/utils.dart
-index d87f62f..e9a133e 100644
+index d87f62f660..e9a133e4e8 100644
 --- a/engine/src/flutter/tools/engine_tool/test/src/utils.dart
 +++ b/engine/src/flutter/tools/engine_tool/test/src/utils.dart
 @@ -161,6 +161,7 @@ String _operatingSystemForAbi(ffi.Abi abi) {
@@ -753,7 +753,7 @@ index d87f62f..e9a133e 100644
      case ffi.Abi.linuxX64:
      case ffi.Abi.linuxRiscv32:
 diff --git a/engine/src/flutter/tools/gn b/engine/src/flutter/tools/gn
-index 7adef0b..344dd82 100755
+index 7adef0bef4..344dd822d9 100755
 --- a/engine/src/flutter/tools/gn
 +++ b/engine/src/flutter/tools/gn
 @@ -94,8 +94,8 @@ def is_host_build(args):
@@ -814,7 +814,7 @@ index 7adef0b..344dd82 100755
    parser.add_argument('--windows-cpu', type=str, choices=['x64', 'arm64', 'x86'], default='x64')
    parser.add_argument('--simulator-cpu', type=str, choices=['x64', 'arm64'], default='x64')
 diff --git a/packages/flutter_tools/lib/src/artifacts.dart b/packages/flutter_tools/lib/src/artifacts.dart
-index 6a09182..023f547 100644
+index 6a09182a77..023f5477ac 100644
 --- a/packages/flutter_tools/lib/src/artifacts.dart
 +++ b/packages/flutter_tools/lib/src/artifacts.dart
 @@ -30,6 +30,7 @@ enum Artifact {
@@ -915,7 +915,7 @@ index 6a09182..023f547 100644
        return 'linux-arm64';
      case TargetPlatform.linux_x64:
 diff --git a/packages/flutter_tools/lib/src/base/build.dart b/packages/flutter_tools/lib/src/base/build.dart
-index 5549376..8615d02 100644
+index 5549376253..8615d02d9a 100644
 --- a/packages/flutter_tools/lib/src/base/build.dart
 +++ b/packages/flutter_tools/lib/src/base/build.dart
 @@ -300,6 +300,7 @@ class AOTSnapshotter {
@@ -927,7 +927,7 @@ index 5549376..8615d02 100644
        TargetPlatform.windows_x64,
        TargetPlatform.windows_arm64,
 diff --git a/packages/flutter_tools/lib/src/base/os.dart b/packages/flutter_tools/lib/src/base/os.dart
-index e38a519..23153e6 100644
+index e38a5196d3..23153e6e25 100644
 --- a/packages/flutter_tools/lib/src/base/os.dart
 +++ b/packages/flutter_tools/lib/src/base/os.dart
 @@ -179,6 +179,7 @@ abstract class OperatingSystemUtils {
@@ -955,7 +955,7 @@ index e38a519..23153e6 100644
        ('windows', 'x64') => windows_x64,
        ('windows', 'arm64') => windows_arm64,
 diff --git a/packages/flutter_tools/lib/src/build_info.dart b/packages/flutter_tools/lib/src/build_info.dart
-index 8cd0fcf..d28e8d2 100644
+index 8cd0fcf667..d28e8d2c0e 100644
 --- a/packages/flutter_tools/lib/src/build_info.dart
 +++ b/packages/flutter_tools/lib/src/build_info.dart
 @@ -610,6 +610,7 @@ enum CpuArch {
@@ -1024,7 +1024,7 @@ index 8cd0fcf..d28e8d2 100644
      android ||
      android_arm ||
 diff --git a/packages/flutter_tools/lib/src/build_system/targets/common.dart b/packages/flutter_tools/lib/src/build_system/targets/common.dart
-index 60bc0ce..1b00f6c 100644
+index 60bc0cefb3..1b00f6c2d9 100644
 --- a/packages/flutter_tools/lib/src/build_system/targets/common.dart
 +++ b/packages/flutter_tools/lib/src/build_system/targets/common.dart
 @@ -247,6 +247,7 @@ class KernelSnapshot extends Target {
@@ -1036,7 +1036,7 @@ index 60bc0ce..1b00f6c 100644
        case TargetPlatform.tester:
        case TargetPlatform.web_javascript:
 diff --git a/packages/flutter_tools/lib/src/commands/assemble.dart b/packages/flutter_tools/lib/src/commands/assemble.dart
-index d39f0fa..94d575f 100644
+index d39f0fa342..94d575f637 100644
 --- a/packages/flutter_tools/lib/src/commands/assemble.dart
 +++ b/packages/flutter_tools/lib/src/commands/assemble.dart
 @@ -48,12 +48,15 @@ var _kDefaultTargets = <Target>[
@@ -1056,7 +1056,7 @@ index d39f0fa..94d575f 100644
    const ReleaseAndroidApplication(),
    // This is a one-off rule for bundle and aot compat.
 diff --git a/packages/flutter_tools/lib/src/commands/build_bundle.dart b/packages/flutter_tools/lib/src/commands/build_bundle.dart
-index 9d08502..15134f2 100644
+index 9d0850222a..15134f2249 100644
 --- a/packages/flutter_tools/lib/src/commands/build_bundle.dart
 +++ b/packages/flutter_tools/lib/src/commands/build_bundle.dart
 @@ -57,6 +57,7 @@ class BuildBundleCommand extends BuildSubCommand {
@@ -1068,7 +1068,7 @@ index 9d08502..15134f2 100644
            'windows-x64',
            'windows-arm64',
 diff --git a/packages/flutter_tools/lib/src/commands/build_linux.dart b/packages/flutter_tools/lib/src/commands/build_linux.dart
-index b9d82a9..1e8a5a6 100644
+index b9d82a9d35..1e8a5a6c90 100644
 --- a/packages/flutter_tools/lib/src/commands/build_linux.dart
 +++ b/packages/flutter_tools/lib/src/commands/build_linux.dart
 @@ -29,6 +29,7 @@ class BuildLinuxCommand extends BuildSubCommand {
@@ -1103,7 +1103,7 @@ index b9d82a9..1e8a5a6 100644
      if (os.hostPlatform != HostPlatform.linux_riscv64 &&
          targetPlatform == TargetPlatform.linux_riscv64 &&
 diff --git a/packages/flutter_tools/lib/src/features.dart b/packages/flutter_tools/lib/src/features.dart
-index f07a71e..ca34c0e 100644
+index f07a71e4a6..ca34c0e867 100644
 --- a/packages/flutter_tools/lib/src/features.dart
 +++ b/packages/flutter_tools/lib/src/features.dart
 @@ -79,6 +79,9 @@ abstract class FeatureFlags {
@@ -1142,7 +1142,7 @@ index f07a71e..ca34c0e 100644
  const riscv64 = Feature(
    name: 'support for riscv64 architecture',
 diff --git a/packages/flutter_tools/lib/src/flutter_features.dart b/packages/flutter_tools/lib/src/flutter_features.dart
-index 81768c5..2c6b768 100644
+index 81768c5fa4..2c6b768a64 100644
 --- a/packages/flutter_tools/lib/src/flutter_features.dart
 +++ b/packages/flutter_tools/lib/src/flutter_features.dart
 @@ -70,6 +70,9 @@ mixin FlutterFeatureFlagsIsEnabled implements FeatureFlags {
@@ -1156,7 +1156,7 @@ index 81768c5..2c6b768 100644
    bool get isRiscv64SupportEnabled => isEnabled(riscv64);
  
 diff --git a/packages/flutter_tools/lib/src/isolated/native_assets/targets.dart b/packages/flutter_tools/lib/src/isolated/native_assets/targets.dart
-index 8795cbf..ac34c25 100644
+index 8795cbfa8d..ac34c25c52 100644
 --- a/packages/flutter_tools/lib/src/isolated/native_assets/targets.dart
 +++ b/packages/flutter_tools/lib/src/isolated/native_assets/targets.dart
 @@ -436,6 +436,7 @@ List<CpuArch> _androidArchs(TargetPlatform targetPlatform, String? androidArchsE
@@ -1168,7 +1168,7 @@ index 8795cbf..ac34c25 100644
      case TargetPlatform.linux_x64:
      case TargetPlatform.tester:
 diff --git a/packages/flutter_tools/lib/src/linux/build_linux.dart b/packages/flutter_tools/lib/src/linux/build_linux.dart
-index d13755b..d59d3ad 100644
+index d13755bd1a..d59d3ad66c 100644
 --- a/packages/flutter_tools/lib/src/linux/build_linux.dart
 +++ b/packages/flutter_tools/lib/src/linux/build_linux.dart
 @@ -170,6 +170,8 @@ Future<void> _runCmake(
@@ -1191,7 +1191,7 @@ index d13755b..d59d3ad 100644
        if (needCrossBuildOptionsForRiscv64) '-DCMAKE_C_COMPILER_TARGET=riscv64-linux-gnu',
        if (needCrossBuildOptionsForRiscv64) '-DCMAKE_CXX_COMPILER_TARGET=riscv64-linux-gnu',
 diff --git a/packages/flutter_tools/lib/src/linux/linux_device.dart b/packages/flutter_tools/lib/src/linux/linux_device.dart
-index d84e10b..dd839e5 100644
+index d84e10bd75..dd839e50f9 100644
 --- a/packages/flutter_tools/lib/src/linux/linux_device.dart
 +++ b/packages/flutter_tools/lib/src/linux/linux_device.dart
 @@ -46,6 +46,8 @@ class LinuxDevice extends DesktopDevice {
@@ -1204,7 +1204,7 @@ index d84e10b..dd839e5 100644
      return TargetPlatform.linux_arm64;
    }();
 diff --git a/packages/flutter_tools/test/commands.shard/hermetic/build_linux_test.dart b/packages/flutter_tools/test/commands.shard/hermetic/build_linux_test.dart
-index 21c5404..b36a3c8 100644
+index 21c5404528..b36a3c8843 100644
 --- a/packages/flutter_tools/test/commands.shard/hermetic/build_linux_test.dart
 +++ b/packages/flutter_tools/test/commands.shard/hermetic/build_linux_test.dart
 @@ -551,6 +551,46 @@ ERROR: No file or variants found for asset: images/a_dot_burr.jpeg
@@ -1380,7 +1380,7 @@ index 21c5404..b36a3c8 100644
      'Linux on RISCV64 build --release passes, and check if the LinuxBuildDirectory for riscv64 can be referenced correctly by using analytics',
      () async {
 diff --git a/packages/flutter_tools/test/general.shard/base/os_test.dart b/packages/flutter_tools/test/general.shard/base/os_test.dart
-index c7ebac9..3734eaf 100644
+index c7ebac9742..3734eafd3b 100644
 --- a/packages/flutter_tools/test/general.shard/base/os_test.dart
 +++ b/packages/flutter_tools/test/general.shard/base/os_test.dart
 @@ -150,6 +150,14 @@ void main() {
@@ -1399,7 +1399,7 @@ index c7ebac9..3734eaf 100644
        final OperatingSystemUtils utils = createOSUtils(
          FakePlatform(),
 diff --git a/packages/flutter_tools/test/general.shard/build_system/targets/dart_plugin_registrant_test.dart b/packages/flutter_tools/test/general.shard/build_system/targets/dart_plugin_registrant_test.dart
-index 11a7003..cd857a9 100644
+index 11a7003a35..cd857a9e8c 100644
 --- a/packages/flutter_tools/test/general.shard/build_system/targets/dart_plugin_registrant_test.dart
 +++ b/packages/flutter_tools/test/general.shard/build_system/targets/dart_plugin_registrant_test.dart
 @@ -90,6 +90,7 @@ void main() {
@@ -1411,7 +1411,7 @@ index 11a7003..cd857a9 100644
          'windows-x64': false,
          'web-javascript': true,
 diff --git a/packages/flutter_tools/test/general.shard/flutter_validator_test.dart b/packages/flutter_tools/test/general.shard/flutter_validator_test.dart
-index ce9e9ff..0a49ac2 100644
+index ce9e9ffcf2..0a49ac28de 100644
 --- a/packages/flutter_tools/test/general.shard/flutter_validator_test.dart
 +++ b/packages/flutter_tools/test/general.shard/flutter_validator_test.dart
 @@ -909,6 +909,9 @@ class FakeFlutterFeatures extends FeatureFlags {
@@ -1425,7 +1425,7 @@ index ce9e9ff..0a49ac2 100644
    bool get isRiscv64SupportEnabled => _enabled;
  
 diff --git a/packages/flutter_tools/test/src/fakes.dart b/packages/flutter_tools/test/src/fakes.dart
-index 4287c86..4d903dd 100644
+index 4287c862a9..4d903dd005 100644
 --- a/packages/flutter_tools/test/src/fakes.dart
 +++ b/packages/flutter_tools/test/src/fakes.dart
 @@ -585,6 +585,7 @@ class TestFeatureFlags implements FeatureFlags {
