@@ -31,16 +31,22 @@ jobs:
 
       - name: Install jammy runtime libs for prebuilt clang
         run: |
-          {
-            curl -fsSL https://archive.ubuntu.com/ubuntu/dists/jammy/main/binary-amd64/Packages.gz | gzip -dc
-            curl -fsSL https://archive.ubuntu.com/ubuntu/dists/jammy-updates/main/binary-amd64/Packages.gz | gzip -dc
-          } > /tmp/Packages
+          BASE=$(grep -h -m1 '^URIs:' /etc/apt/sources.list.d/*.sources 2>/dev/null | awk '{print $2}')
+          if [ -z "$BASE" ]; then
+            BASE=$(grep -h -m1 '^deb ' /etc/apt/sources.list 2>/dev/null | awk '{print $2}')
+          fi
+          echo "mirror: $BASE"
+          > /tmp/Packages
+          for pocket in jammy jammy-updates; do
+            curl -fsSL "$BASE/dists/$pocket/main/binary-amd64/Packages.gz" | gzip -dc >> /tmp/Packages || true
+          done
+          grep -c "^Package:" /tmp/Packages
 
           sudo mkdir -p /opt/jammy-compat
           for p in libicu70 libxml2; do
             FILE=$(awk -v p="$p" 'BEGIN{RS="";FS="\n"} $1=="Package: "p {for(i=1;i<=NF;i++) if ($i ~ /^Filename: /) {sub(/^Filename: /,"",$i); print $i; exit}}' /tmp/Packages)
             echo "$p -> $FILE"
-            curl -fsSLo /tmp/pkg.deb "https://archive.ubuntu.com/ubuntu/$FILE"
+            curl -fsSLo /tmp/pkg.deb "$BASE/$FILE"
             rm -rf /tmp/pkgx && mkdir /tmp/pkgx
             dpkg-deb -x /tmp/pkg.deb /tmp/pkgx
             find /tmp/pkgx -name "*.so*" -exec sudo cp -a {} /opt/jammy-compat/ \;
