@@ -32,15 +32,15 @@ jobs:
       - name: Install jammy runtime libs for prebuilt clang
         run: |
           {
-            curl -fsSL http://archive.ubuntu.com/ubuntu/dists/jammy/main/binary-amd64/Packages.gz | gzip -dc
-            curl -fsSL http://archive.ubuntu.com/ubuntu/dists/jammy-updates/main/binary-amd64/Packages.gz | gzip -dc
+            curl -fsSL https://archive.ubuntu.com/ubuntu/dists/jammy/main/binary-amd64/Packages.gz | gzip -dc
+            curl -fsSL https://archive.ubuntu.com/ubuntu/dists/jammy-updates/main/binary-amd64/Packages.gz | gzip -dc
           } > /tmp/Packages
 
           sudo mkdir -p /opt/jammy-compat
           for p in libicu70 libxml2; do
             FILE=$(awk -v p="$p" 'BEGIN{RS="";FS="\n"} $1=="Package: "p {for(i=1;i<=NF;i++) if ($i ~ /^Filename: /) {sub(/^Filename: /,"",$i); print $i; exit}}' /tmp/Packages)
             echo "$p -> $FILE"
-            curl -fsSLo /tmp/pkg.deb "http://archive.ubuntu.com/ubuntu/$FILE"
+            curl -fsSLo /tmp/pkg.deb "https://archive.ubuntu.com/ubuntu/$FILE"
             rm -rf /tmp/pkgx && mkdir /tmp/pkgx
             dpkg-deb -x /tmp/pkg.deb /tmp/pkgx
             find /tmp/pkgx -name "*.so*" -exec sudo cp -a {} /opt/jammy-compat/ \;
