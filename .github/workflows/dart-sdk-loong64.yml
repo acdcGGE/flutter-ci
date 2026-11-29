@@ -7,6 +7,13 @@ on:
         description: acdcGGE/sdk branch to build
         required: true
         default: loong64-3.14.0
+  workflow_call:
+    inputs:
+      sdk-ref:
+        description: acdcGGE/sdk branch to build
+        required: true
+        type: string
+        default: loong64-3.14.0
 
 jobs:
   build:
@@ -16,7 +23,12 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++ g++-loongarch64-linux-gnu ninja-build python3 curl git xz-utils
+          sudo apt-get install -y g++ g++-loongarch64-linux-gnu ninja-build python3 curl git xz-utils unzip qemu-user-static
+
+      - name: Show cross runtime
+        run: |
+          ls /usr/loongarch64-linux-gnu/lib/ | head
+          which qemu-loongarch64
 
       - name: Clone depot_tools
         run: |
@@ -34,12 +46,52 @@ jobs:
         run: |
           ./tools/build.py --no-clang --mode release --arch loong64 create_sdk
 
+      - name: Regenerate AOT snapshots for loong64
+        working-directory: dart/sdk
+        run: |
+          set -x
+          SDK_DIR=$(find out -maxdepth 2 -type d -name dart-sdk | head -1)
+          OUT=$(dirname "$(dirname "$SDK_DIR")")
+          export QEMU_LD_PREFIX=/usr/loongarch64-linux-gnu
+          echo "OUT=$OUT SDK_DIR=$SDK_DIR"
+          ls "$SDK_DIR/bin"
+          qemu-loongarch64 "$SDK_DIR/bin/dart" --version
+          qemu-loongarch64 "$SDK_DIR/bin/utils/gen_snapshot" --version || true
+
+          # The cross build generates AOT snapshots with a host (x64) gen_snapshot.
+          # Rebuild them with the freshly built loong64 gen_snapshot (run via qemu)
+          # so that the shipped SDK is usable on LoongArch.
+          shopt -s nullglob
+          for dill in $(find "$OUT" -name "*.aot.dill"); do
+            base=$(basename "$dill" .aot.dill)
+            for snap in "$SDK_DIR/bin/snapshots/$base.dart.snapshot" "$SDK_DIR/bin/snapshots/$base.snapshot"; do
+              if [ -f "$snap" ]; then
+                echo "== regenerating $snap"
+                qemu-loongarch64 "$SDK_DIR/bin/utils/gen_snapshot" --deterministic \
+                  --snapshot-kind=app-aot-elf --elf="$snap.new" "$dill"
+                mv "$snap.new" "$snap"
+              fi
+            done
+          done
+          file "$SDK_DIR/bin/snapshots"/* | sed 's/^/SNAP /'
+
+      - name: Verify SDK under qemu
+        working-directory: dart/sdk
+        run: |
+          set -x
+          SDK_DIR=$(find out -maxdepth 2 -type d -name dart-sdk | head -1)
+          export QEMU_LD_PREFIX=/usr/loongarch64-linux-gnu
+          qemu-loongarch64 "$SDK_DIR/bin/dart" --version
+          qemu-loongarch64 "$SDK_DIR/bin/dart" pub --version
+          file "$SDK_DIR/bin/dart" "$SDK_DIR/bin/dartdev" "$SDK_DIR/bin/dartaotruntime" "$SDK_DIR/bin/utils/gen_snapshot"
+
       - name: Package
         working-directory: dart/sdk
         run: |
           SDK_DIR=$(find out -maxdepth 2 -type d -name dart-sdk | head -1)
           echo "SDK_DIR=$SDK_DIR"
           tar -czf "$GITHUB_WORKSPACE/dartsdk-linux-loong64-release.tar.gz" -C "$(dirname "$SDK_DIR")" dart-sdk
+          ls -la "$GITHUB_WORKSPACE/dartsdk-linux-loong64-release.tar.gz"
 
       - uses: actions/upload-artifact@v4
         with:
