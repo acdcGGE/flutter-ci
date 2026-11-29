@@ -1,0 +1,161 @@
+name: loong64 engine archives
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine-ref:
+        description: Flutter commit providing the engine sources
+        required: true
+        default: 4d35714800b9266b6693a58e1225ecd7e9e45ed7
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [debug, profile, release]
+    steps:
+      - name: Configure git identity
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build zip
+
+      - name: Install jammy runtime libs for prebuilt clang
+        run: |
+          CAND=$(grep -h -m1 '^URIs:' /etc/apt/sources.list.d/*.sources 2>/dev/null | awk '{print $2}')
+          case "$CAND" in
+            mirror+file:*) CAND=$(cat "${CAND#mirror+file:}") ;;
+          esac
+          BASE=""
+          for b in $CAND; do
+            if curl -fsSL "$b/dists/jammy/main/binary-amd64/Packages.gz" -o /tmp/p.gz; then
+              BASE="$b"
+              break
+            fi
+          done
+          [ -n "$BASE" ] || { echo "no reachable jammy mirror"; exit 1; }
+          echo "mirror: $BASE"
+          > /tmp/Packages
+          for pocket in jammy jammy-updates; do
+            curl -fsSL "$BASE/dists/$pocket/main/binary-amd64/Packages.gz" | gzip -dc >> /tmp/Packages || true
+          done
+          sudo mkdir -p /opt/jammy-compat
+          for p in libicu70 libxml2; do
+            FILE=$(awk -v p="$p" 'BEGIN{RS="";FS="\n"} $1=="Package: "p {for(i=1;i<=NF;i++) if ($i ~ /^Filename: /) {sub(/^Filename: /,"",$i); print $i; exit}}' /tmp/Packages)
+            echo "$p -> $FILE"
+            curl -fsSLo /tmp/pkg.deb "$BASE/$FILE"
+            rm -rf /tmp/pkgx && mkdir /tmp/pkgx
+            dpkg-deb -x /tmp/pkg.deb /tmp/pkgx
+            find /tmp/pkgx -name "*.so*" -exec sudo cp -a {} /opt/jammy-compat/ \;
+          done
+          echo "LD_LIBRARY_PATH=/opt/jammy-compat" >> "$GITHUB_ENV"
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Clone depot_tools
+        run: |
+          git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git ./depot_tools
+          echo "$PWD/depot_tools" >> "$GITHUB_PATH"
+
+      - name: Configure gclient
+        run: |
+          mkdir -p flutter
+          cp dot-gclient.py flutter/.gclient
+
+      - name: Sync sources
+        working-directory: flutter
+        env:
+          DEPOT_TOOLS_UPDATE: 1
+        run: |
+          gclient sync --no-history --shallow --revision .@${{ inputs.engine-ref }} -R -D
+
+      - name: Apply Flutter patches
+        run: |
+          (cd workflow_tool && dart pub get)
+          dart run workflow_tool/bin/patch.dart apply \
+            "$PWD/patches/patches.json" "$PWD/flutter"
+
+      - name: Sync patched dependencies
+        working-directory: flutter
+        run: |
+          gclient sync --no-history --shallow --nohooks -R -D
+
+      - name: Install LoongArch-capable clang
+        run: |
+          clang_dir="$PWD/flutter/engine/src/flutter/buildtools/linux-x64/clang"
+          rm -rf "$clang_dir"
+          mkdir -p "$clang_dir"
+          wget -qO - https://github.com/dart-loong64/buildtools/releases/latest/download/clang-linux-x64.tar.xz | tar -xJ -C "$clang_dir"
+
+      - name: Apply Dart patches
+        run: |
+          dart run workflow_tool/bin/patch.dart apply \
+            "$PWD/patches/dart.json" "$PWD/flutter"
+
+      - name: Install linux sysroots
+        working-directory: flutter/engine/src/build/linux/sysroot_scripts
+        run: |
+          ./install-sysroot.py --arch=arm
+          ./install-sysroot.py --arch=arm64
+          ./install-sysroot.py --arch=amd64
+          ./install-sysroot.py --arch=loong64
+          ./install-sysroot.py --arch=riscv64
+
+      - name: Configure engine
+        working-directory: flutter/engine/src
+        run: |
+          ./flutter/tools/gn \
+            --target-os linux \
+            --linux-cpu loong64 \
+            --runtime-mode ${{ matrix.mode }} \
+            --target-dir build \
+            --no-build-glfw-shell \
+            --no-build-embedder-examples \
+            --no-enable-unittests \
+            --enable-fontconfig \
+            --no-goma \
+            --no-stripped
+
+      - name: Build archives
+        working-directory: flutter/engine/src
+        run: |
+          EXTRA=""
+          if [ "${{ matrix.mode }}" = "debug" ]; then
+            EXTRA="zip_archives/linux-loong64/artifacts.zip zip_archives/flutter_patched_sdk.zip"
+          elif [ "${{ matrix.mode }}" = "release" ]; then
+            EXTRA="zip_archives/flutter_patched_sdk_product.zip"
+          fi
+          ninja -C out/build $EXTRA \
+            "zip_archives/linux-loong64-${{ matrix.mode }}/linux-loong64-flutter-gtk.zip" \
+            "zip_archives/linux-loong64/font-subset.zip"
+
+      - name: Verify archives
+        working-directory: flutter/engine/src
+        run: |
+          find out/build/zip_archives -name "*.zip" -printf "%s %p\n" | sort -n
+          test -f "out/build/zip_archives/linux-loong64-${{ matrix.mode }}/linux-loong64-flutter-gtk.zip"
+          unzip -l "out/build/zip_archives/linux-loong64-${{ matrix.mode }}/linux-loong64-flutter-gtk.zip"
+          if [ "${{ matrix.mode }}" = "debug" ]; then
+            unzip -l out/build/zip_archives/linux-loong64/artifacts.zip
+            unzip -l out/build/zip_archives/flutter_patched_sdk.zip
+          fi
+          if [ "${{ matrix.mode }}" = "release" ]; then
+            unzip -l out/build/zip_archives/flutter_patched_sdk_product.zip
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-archives-loong64-${{ matrix.mode }}
+          path: flutter/engine/src/out/build/zip_archives
+          if-no-files-found: error
