@@ -80,7 +80,7 @@ index c6ad3aa774..3482a9f119 100644
  
    'engine/src/flutter/third_party/dart':
 -   Var('dart_git') + '/sdk.git' + '@' + Var('dart_revision'),
-+   'https://github.com/acdcGGE/sdk.git' + '@' + '44173dbcbefb967cd67222dea1612fa4b7707fda',
++   'https://github.com/acdcGGE/sdk.git' + '@' + 'b957b916d47dd9f0fe4d9c50ac1e1784987a4246',
  
    # WARNING: Unused Dart dependencies in the list below till "WARNING:" marker are removed automatically - see create_updated_flutter_deps.py.
  

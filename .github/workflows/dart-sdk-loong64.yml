@@ -76,18 +76,39 @@ jobs:
           # The cross build generates AOT snapshots with a host (x64) gen_snapshot.
           # Rebuild them with the freshly built loong64 gen_snapshot (run via qemu)
           # so that the shipped SDK is usable on LoongArch.
-          shopt -s nullglob
-          for dill in $(find "$OUT" -name "*.aot.dill"); do
-            base=$(basename "$dill" .aot.dill)
-            for snap in "$SDK_DIR/bin/snapshots/$base.dart.snapshot" "$SDK_DIR/bin/snapshots/$base.snapshot"; do
-              if [ -f "$snap" ]; then
-                echo "== regenerating $snap"
-                qemu-loongarch64 "$SDK_DIR/bin/utils/gen_snapshot" --deterministic \
-                  --snapshot-kind=app-aot-elf --elf="$snap.new" "$dill"
-                mv "$snap.new" "$snap"
-              fi
+          # The snapshot file names in bin/snapshots differ from the gn target
+          # names, so match each target to its .aot.dill by content hash.
+          shopt -s nullglob globstar
+          for snap in "$SDK_DIR"/bin/snapshots/*.dart.snapshot; do
+            h=$(sha256sum "$snap" | awk '{print $1}')
+            match=""
+            for cand in "$OUT"/obj/**/*.dart.snapshot.unsigned "$OUT"/obj/**/*.dart.snapshot; do
+              [ -f "$cand" ] || continue
+              file -b "$cand" | grep -q '^ELF' || continue
+              [ "$(sha256sum "$cand" | awk '{print $1}')" = "$h" ] || continue
+              match="$cand"
+              break
             done
+            if [ -z "$match" ]; then
+              echo "skip (not an AOT ELF produced by this build): $snap"
+              continue
+            fi
+            dill="${match%%.dart.snapshot*}.aot.dill"
+            if [ ! -f "$dill" ]; then
+              echo "ERROR: missing dill next to $match"
+              exit 1
+            fi
+            echo "== regenerating $snap from $dill"
+            qemu-loongarch64 "$SDK_DIR/bin/utils/gen_snapshot" --deterministic \
+              --snapshot-kind=app-aot-elf --elf="$snap.new" "$dill"
+            mv "$snap.new" "$snap"
           done
+          echo "== verify no x86-64 artifacts remain"
+          if file "$SDK_DIR"/bin/snapshots/* "$SDK_DIR"/bin/* | grep -q 'x86-64'; then
+            file "$SDK_DIR"/bin/snapshots/* "$SDK_DIR"/bin/* | grep 'x86-64' || true
+            echo "ERROR: x86-64 binaries remain in the cross-built SDK"
+            exit 1
+          fi
           file "$SDK_DIR/bin/snapshots"/* | sed 's/^/SNAP /'
 
       - name: Verify SDK under qemu
