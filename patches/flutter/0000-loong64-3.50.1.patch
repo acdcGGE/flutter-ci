@@ -1465,3 +1465,137 @@ index 4287c862a9..4d903dd005 100644
 -- 
 2.56.1
 
+
+diff --git a/packages/flutter_tools/lib/src/android/android_device.dart b/packages/flutter_tools/lib/src/android/android_device.dart
+index 13b430c6..8c9d1def 100644
+--- a/packages/flutter_tools/lib/src/android/android_device.dart
++++ b/packages/flutter_tools/lib/src/android/android_device.dart
+@@ -193,7 +193,10 @@ class AndroidDevice extends Device {
+       CpuArch.arm64 => TargetPlatform.android_arm64,
+       CpuArch.armv7 => TargetPlatform.android_arm,
+       CpuArch.x64 => TargetPlatform.android_x64,
+-      CpuArch.x86 || CpuArch.riscv64 || CpuArch.unknown => TargetPlatform.unsupported,
++      CpuArch.x86 ||
++      CpuArch.riscv64 ||
++      CpuArch.loong64 ||
++      CpuArch.unknown => TargetPlatform.unsupported,
+     };
+   }();
+ 
+@@ -538,6 +541,7 @@ class AndroidDevice extends Device {
+         break;
+       case CpuArch.x86:
+       case CpuArch.riscv64:
++      case CpuArch.loong64:
+       case CpuArch.unknown:
+         _logger.printError('Android platforms are only supported.');
+         return LaunchResult.failed();
+diff --git a/packages/flutter_tools/lib/src/build_info.dart b/packages/flutter_tools/lib/src/build_info.dart
+index d28e8d2c..25413a17 100644
+--- a/packages/flutter_tools/lib/src/build_info.dart
++++ b/packages/flutter_tools/lib/src/build_info.dart
+@@ -649,6 +649,7 @@ enum CpuArch {
+       x86 => 'x86',
+       x64 => 'x64',
+       riscv64 => 'riscv64',
++      loong64 => 'loong64',
+       unknown => throw UnsupportedError('Unexpected CPU arch $this'),
+     };
+   }
+@@ -663,7 +664,8 @@ enum CpuArch {
+     armv7 => 'armv7',
+     arm64 => 'arm64',
+     x64 => 'x86_64',
+-    x86 || riscv64 || unknown => throw UnsupportedError('Unexpected Darwin CPU arch $this'),
++    x86 || riscv64 || loong64 || unknown =>
++      throw UnsupportedError('Unexpected Darwin CPU arch $this'),
+   };
+ 
+   /// The name of the Android ABI (as used in `jniLibs` directories) for this
+@@ -672,7 +674,8 @@ enum CpuArch {
+     armv7 => 'armeabi-v7a',
+     arm64 => 'arm64-v8a',
+     x64 => 'x86_64',
+-    x86 || riscv64 || unknown => throw UnsupportedError('Unexpected Android CPU arch $this'),
++    x86 || riscv64 || loong64 || unknown =>
++      throw UnsupportedError('Unexpected Android CPU arch $this'),
+   };
+ 
+   /// The `TargetPlatform` name of the Android platform for this architecture.
+@@ -680,7 +683,8 @@ enum CpuArch {
+     armv7 => 'android-arm',
+     arm64 => 'android-arm64',
+     x64 => 'android-x64',
+-    x86 || riscv64 || unknown => throw UnsupportedError('Unexpected Android CPU arch $this'),
++    x86 || riscv64 || loong64 || unknown =>
++      throw UnsupportedError('Unexpected Android CPU arch $this'),
+   };
+ }
+ 
+diff --git a/packages/flutter_tools/lib/src/experimental/extension_manager.dart b/packages/flutter_tools/lib/src/experimental/extension_manager.dart
+index 3b1c9d9b..37589ce2 100644
+--- a/packages/flutter_tools/lib/src/experimental/extension_manager.dart
++++ b/packages/flutter_tools/lib/src/experimental/extension_manager.dart
+@@ -64,7 +64,10 @@ class ExtensionManager {
+   /// The operating system name of the host platform (e.g. `'linux'`, `'macos'`, `'windows'`).
+   String get hostPlatformName => switch (hostPlatform) {
+     HostPlatform.darwin_x64 || HostPlatform.darwin_arm64 => 'macos',
+-    HostPlatform.linux_x64 || HostPlatform.linux_arm64 || HostPlatform.linux_riscv64 => 'linux',
++    HostPlatform.linux_x64 ||
++    HostPlatform.linux_arm64 ||
++    HostPlatform.linux_riscv64 ||
++    HostPlatform.linux_loong64 => 'linux',
+     HostPlatform.windows_x64 || HostPlatform.windows_arm64 => 'windows',
+   };
+ 
+diff --git a/packages/flutter_tools/lib/src/isolated/native_assets/android/native_assets.dart b/packages/flutter_tools/lib/src/isolated/native_assets/android/native_assets.dart
+index 702d6159..a73cc611 100644
+--- a/packages/flutter_tools/lib/src/isolated/native_assets/android/native_assets.dart
++++ b/packages/flutter_tools/lib/src/isolated/native_assets/android/native_assets.dart
+@@ -54,6 +54,7 @@ Architecture getNativeAndroidArchitecture(CpuArch cpuArch) {
+     CpuArch.x64 => Architecture.x64,
+     CpuArch.x86 ||
+     CpuArch.riscv64 ||
++    CpuArch.loong64 ||
+     CpuArch.unknown => throwToolExit('Invalid Android arch: $cpuArch.'),
+   };
+ }
+diff --git a/packages/flutter_tools/lib/src/isolated/native_assets/ios/native_assets.dart b/packages/flutter_tools/lib/src/isolated/native_assets/ios/native_assets.dart
+index 6772be73..c72f956b 100644
+--- a/packages/flutter_tools/lib/src/isolated/native_assets/ios/native_assets.dart
++++ b/packages/flutter_tools/lib/src/isolated/native_assets/ios/native_assets.dart
+@@ -28,6 +28,7 @@ Architecture getNativeIOSArchitecture(CpuArch cpuArch) {
+     CpuArch.x64 => Architecture.x64,
+     CpuArch.x86 ||
+     CpuArch.riscv64 ||
++    CpuArch.loong64 ||
+     CpuArch.unknown => throw Exception('Unknown iOS CPU arch: $cpuArch.'),
+   };
+ }
+diff --git a/packages/flutter_tools/lib/src/isolated/native_assets/macos/native_assets.dart b/packages/flutter_tools/lib/src/isolated/native_assets/macos/native_assets.dart
+index cf627b26..885cac96 100644
+--- a/packages/flutter_tools/lib/src/isolated/native_assets/macos/native_assets.dart
++++ b/packages/flutter_tools/lib/src/isolated/native_assets/macos/native_assets.dart
+@@ -21,6 +21,7 @@ Architecture getNativeMacOSArchitecture(CpuArch cpuArch) {
+     CpuArch.armv7 ||
+     CpuArch.x86 ||
+     CpuArch.riscv64 ||
++    CpuArch.loong64 ||
+     CpuArch.unknown => throw Exception('Unknown macOS CPU arch: $cpuArch.'),
+   };
+ }
+diff --git a/packages/flutter_tools/lib/src/isolated/native_assets/targets.dart b/packages/flutter_tools/lib/src/isolated/native_assets/targets.dart
+index ac34c25c..12258dd0 100644
+--- a/packages/flutter_tools/lib/src/isolated/native_assets/targets.dart
++++ b/packages/flutter_tools/lib/src/isolated/native_assets/targets.dart
+@@ -76,6 +76,10 @@ sealed class AssetBuildTarget {
+         return _linuxTarget(supportedAssetTypes, Architecture.arm64, buildMode, buildDirectory);
+       case TargetPlatform.linux_riscv64:
+         return _linuxTarget(supportedAssetTypes, Architecture.riscv64, buildMode, buildDirectory);
++      case TargetPlatform.linux_loong64:
++        // code_assets 2.1.0 has no LoongArch architecture yet; this value is
++        // only used in hook manifests, so fall back to x64.
++        return _linuxTarget(supportedAssetTypes, Architecture.x64, buildMode, buildDirectory);
+       case TargetPlatform.windows_arm64:
+         return _windowsTarget(supportedAssetTypes, Architecture.arm64);
+       case TargetPlatform.darwin:
