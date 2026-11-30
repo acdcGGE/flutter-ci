@@ -120,6 +120,25 @@ jobs:
             $EA/linux-loong64-release/gen_snapshot $EA/linux-loong64-profile/gen_snapshot
           ls -la $EA/linux-loong64 $EA/linux-loong64-release $EA/common
 
+      - name: Sanity check artifacts
+        run: |
+          set -euo pipefail
+          EA=flutter/bin/cache/artifacts/engine
+          for f in linux-loong64/gen_snapshot linux-loong64/flutter_tester \
+                   linux-loong64/impellerc linux-loong64/font-subset \
+                   linux-loong64/frontend_server_aot.dart.snapshot \
+                   linux-loong64/isolate_snapshot.bin linux-loong64/vm_isolate_snapshot.bin \
+                   linux-loong64-release/gen_snapshot linux-loong64-profile/gen_snapshot; do
+            test -f "$EA/$f" || { echo "MISSING: $EA/$f"; ls -la "$EA"; exit 1; }
+          done
+          test -d "$EA/common/flutter_patched_sdk"
+          test -d "$EA/common/flutter_patched_sdk_product"
+          test -d flutter/bin/cache/pkg/sky_engine
+          test -d flutter/bin/cache/pkg/flutter_gpu
+          test -x flutter/bin/cache/dart-sdk/bin/dart
+          file "$EA"/linux-loong64/gen_snapshot flutter/bin/cache/dart-sdk/bin/dart | tee /tmp/sanity.txt
+          grep -q LoongArch /tmp/sanity.txt || { echo "not LoongArch binaries"; exit 1; }
+
       - name: Download architecture independent packages
         run: |
           set -euo pipefail
