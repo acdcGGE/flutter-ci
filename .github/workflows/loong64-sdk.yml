@@ -118,6 +118,13 @@ jobs:
           chmod +x $EA/linux-loong64/gen_snapshot $EA/linux-loong64/flutter_tester \
             $EA/linux-loong64/impellerc $EA/linux-loong64/font-subset \
             $EA/linux-loong64-release/gen_snapshot $EA/linux-loong64-profile/gen_snapshot
+          # The gen_snapshot produced by the cross engine build aborts with
+          # "ApiError" when run on real LoongArch hardware (its embedded VM
+          # snapshot does not match the host). The Dart SDK's gen_snapshot is a
+          # native build of the exact same 3.14.0 revision, so use that one.
+          for d in linux-loong64 linux-loong64-release linux-loong64-profile; do
+            cp $CACHE/dart-sdk/bin/utils/gen_snapshot $EA/$d/gen_snapshot
+          done
           ls -la $EA/linux-loong64 $EA/linux-loong64-release $EA/common
 
       - name: Sanity check artifacts
