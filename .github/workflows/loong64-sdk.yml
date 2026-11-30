@@ -184,6 +184,20 @@ jobs:
           [ "$(head -c 18 probe2.dill | tail -c 10)" = "$ENGINE_HASH" ] || {
             echo "frontend server still emits a different SDK hash"; exit 1; }
           echo "frontend server now emits the engine SDK hash"
+          # gen_snapshot validates the kernels it compiles the same way, so align
+          # it too; otherwise AOT builds fail with "ApiError".
+          for d in linux-loong64 linux-loong64-release linux-loong64-profile; do
+            python3 - "$EA/$d/gen_snapshot" "$SDK_HASH" "$ENGINE_HASH" <<'PY'
+          import sys
+          path, old, new = sys.argv[1], sys.argv[2].encode(), sys.argv[3].encode()
+          data = open(path, 'rb').read()
+          count = data.count(old)
+          if count == 0:
+              sys.exit(f"SDK hash literal not found in {path}")
+          open(path, 'wb').write(data.replace(old, new))
+          print(f"{path}: patched {count} occurrence(s)")
+          PY
+          done
 
       - name: Sanity check artifacts
         run: |
@@ -250,6 +264,7 @@ jobs:
           ./bin/flutter create /tmp/hello
           cd /tmp/hello
           "$GITHUB_WORKSPACE/flutter/bin/flutter" build bundle
+          "$GITHUB_WORKSPACE/flutter/bin/flutter" build linux --release
 
       - name: Package
         env:
