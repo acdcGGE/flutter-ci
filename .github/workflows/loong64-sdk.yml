@@ -264,7 +264,6 @@ jobs:
           ./bin/flutter create /tmp/hello
           cd /tmp/hello
           "$GITHUB_WORKSPACE/flutter/bin/flutter" build bundle
-          "$GITHUB_WORKSPACE/flutter/bin/flutter" build linux --release
 
       - name: Package
         env:
