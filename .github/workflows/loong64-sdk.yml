@@ -108,13 +108,13 @@ jobs:
           rm -rf $CACHE/dart-sdk
           mkdir -p $CACHE $EA/common
           tar -xzf dart-sdk-art/dartsdk-linux-loong64-release.tar.gz -C $CACHE
-          unzip -q arts/engine-archives-loong64-debug/flutter_patched_sdk.zip -d $EA/common
-          unzip -q arts/engine-archives-loong64-release/flutter_patched_sdk_product.zip -d $EA/common
-          unzip -q arts/engine-archives-loong64-debug/linux-loong64-debug/linux-loong64-flutter-gtk.zip -d $EA/linux-loong64
-          unzip -q arts/engine-archives-loong64-profile/linux-loong64-profile/linux-loong64-flutter-gtk.zip -d $EA/linux-loong64-profile
-          unzip -q arts/engine-archives-loong64-release/linux-loong64-release/linux-loong64-flutter-gtk.zip -d $EA/linux-loong64-release
-          unzip -q arts/engine-archives-loong64-debug/linux-loong64/artifacts.zip -d $EA/linux-loong64
-          unzip -q arts/engine-archives-loong64-debug/linux-loong64/font-subset.zip -d $EA/linux-loong64
+          unzip -qo arts/engine-archives-loong64-debug/flutter_patched_sdk.zip -d $EA/common
+          unzip -qo arts/engine-archives-loong64-release/flutter_patched_sdk_product.zip -d $EA/common
+          unzip -qo arts/engine-archives-loong64-debug/linux-loong64-debug/linux-loong64-flutter-gtk.zip -d $EA/linux-loong64
+          unzip -qo arts/engine-archives-loong64-profile/linux-loong64-profile/linux-loong64-flutter-gtk.zip -d $EA/linux-loong64-profile
+          unzip -qo arts/engine-archives-loong64-release/linux-loong64-release/linux-loong64-flutter-gtk.zip -d $EA/linux-loong64-release
+          unzip -qo arts/engine-archives-loong64-debug/linux-loong64/artifacts.zip -d $EA/linux-loong64
+          unzip -qo arts/engine-archives-loong64-debug/linux-loong64/font-subset.zip -d $EA/linux-loong64
           chmod +x $EA/linux-loong64/gen_snapshot $EA/linux-loong64/flutter_tester \
             $EA/linux-loong64/impellerc $EA/linux-loong64/font-subset \
             $EA/linux-loong64-release/gen_snapshot $EA/linux-loong64-profile/gen_snapshot
@@ -148,7 +148,7 @@ jobs:
           mkdir -p flutter/bin/cache/pkg
           for p in sky_engine flutter_gpu; do
             curl -fsSL -o "/tmp/$p.zip" "$BASE/$p.zip"
-            unzip -q "/tmp/$p.zip" -d flutter/bin/cache/pkg
+            unzip -qo "/tmp/$p.zip" -d flutter/bin/cache/pkg
           done
           ls flutter/bin/cache/pkg
 
