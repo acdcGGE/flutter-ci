@@ -133,8 +133,6 @@ jobs:
           done
           test -d "$EA/common/flutter_patched_sdk"
           test -d "$EA/common/flutter_patched_sdk_product"
-          test -d flutter/bin/cache/pkg/sky_engine
-          test -d flutter/bin/cache/pkg/flutter_gpu
           test -x flutter/bin/cache/dart-sdk/bin/dart
           file "$EA"/linux-loong64/gen_snapshot "$EA"/linux-loong64/frontend_server_aot.dart.snapshot \
                flutter/bin/cache/dart-sdk/bin/dart | tee /tmp/sanity.txt
@@ -151,6 +149,8 @@ jobs:
             unzip -qo "/tmp/$p.zip" -d flutter/bin/cache/pkg
           done
           ls flutter/bin/cache/pkg
+          test -d flutter/bin/cache/pkg/sky_engine
+          test -d flutter/bin/cache/pkg/flutter_gpu
 
       - name: Write cache stamps
         run: |
