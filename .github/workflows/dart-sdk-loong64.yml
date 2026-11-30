@@ -118,8 +118,11 @@ jobs:
           SDK_DIR=$(find out -maxdepth 2 -type d -name dart-sdk | head -1)
           export QEMU_LD_PREFIX=/usr/loongarch64-linux-gnu
           qemu-loongarch64 "$SDK_DIR/bin/dart" --version
-          qemu-loongarch64 "$SDK_DIR/bin/dart" pub --version
+          qemu-loongarch64 "$SDK_DIR/bin/dart" pub --help > /dev/null
+          qemu-loongarch64 "$SDK_DIR/bin/dart" --version | grep -q linux_loong64
           file "$SDK_DIR/bin/dart" "$SDK_DIR/bin/dartdev" "$SDK_DIR/bin/dartaotruntime" "$SDK_DIR/bin/utils/gen_snapshot"
+          "$SDK_DIR/bin/dart" --version
+          "$SDK_DIR/bin/dart" pub --help > /dev/null
 
       - name: Package
         working-directory: dart/sdk
