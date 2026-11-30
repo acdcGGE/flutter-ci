@@ -118,12 +118,6 @@ jobs:
           chmod +x $EA/linux-loong64/gen_snapshot $EA/linux-loong64/flutter_tester \
             $EA/linux-loong64/impellerc $EA/linux-loong64/font-subset \
             $EA/linux-loong64-release/gen_snapshot $EA/linux-loong64-profile/gen_snapshot
-          # The engine cross build generates its frontend_server AOT snapshot with the
-          # host (x64) gen_snapshot. Both trees are built from the same Dart revision,
-          # so use the loong64 snapshot that ships in the Dart SDK instead.
-          cp flutter/bin/cache/dart-sdk/bin/snapshots/frontend_server_aot.dart.snapshot \
-             $EA/linux-loong64/frontend_server_aot.dart.snapshot
-          file $EA/linux-loong64/frontend_server_aot.dart.snapshot
           ls -la $EA/linux-loong64 $EA/linux-loong64-release $EA/common
 
       - name: Sanity check artifacts
