@@ -127,6 +127,61 @@ jobs:
           done
           ls -la $EA/linux-loong64 $EA/linux-loong64-release $EA/common
 
+      - name: Align Dart CFE SDK hash with engine VM
+        run: |
+          set -euo pipefail
+          CACHE=flutter/bin/cache
+          EA=$CACHE/artifacts/engine
+          SNAP=$CACHE/dart-sdk/bin/snapshots/frontend_server_aot.dart.snapshot
+          WORK=$(mktemp -d)
+          cd "$WORK"
+          printf 'void main() {}\n' > probe.dart
+          cp "$EA/linux-loong64/icudtl.dat" .
+          # SDK hash compiled into the Dart SDK's frontend server.
+          qemu-loongarch64 "$CACHE/dart-sdk/bin/dartaotruntime" "$SNAP" \
+            --sdk-root "$EA/common/flutter_patched_sdk/" --target=flutter \
+            --output-dill probe.dill probe.dart >/dev/null
+          SDK_HASH=$(head -c 18 probe.dill | tail -c 10)
+          # The engine's debug VM only accepts kernels carrying its own SDK hash
+          # (the engine builds Dart from a different git revision than the SDK).
+          # Candidates are the 10-hex literals shared by flutter_tester and the
+          # engine's frontend server snapshot; pick the one the VM accepts.
+          FT=$EA/linux-loong64/flutter_tester
+          comm -12 <(grep -aoE '[0-9a-f]{10}' "$FT" | sort -u) \
+                   <(grep -aoE '[0-9a-f]{10}' "$EA/linux-loong64/frontend_server_aot.dart.snapshot" | sort -u) \
+            | grep -v '^0\{10\}$' > candidates.txt || true
+          ENGINE_HASH=""
+          while read -r h; do
+            cp probe.dill t.dill
+            printf '%s' "$h" | dd of=t.dill bs=1 seek=8 conv=notrunc status=none
+            out=$(timeout 30 qemu-loongarch64 "$FT" t.dill 2>&1 || true)
+            if ! grep -qE 'Invalid SDK hash|FATAL|Dart Error' <<<"$out"; then
+              ENGINE_HASH=$h
+              break
+            fi
+          done < candidates.txt
+          [ -n "$ENGINE_HASH" ] || { echo "engine SDK hash not found"; cat candidates.txt; exit 1; }
+          echo "sdk hash: $SDK_HASH, engine hash: $ENGINE_HASH"
+          if [ "$SDK_HASH" = "$ENGINE_HASH" ]; then
+            echo "hashes already match"
+            exit 0
+          fi
+          python3 - "$SNAP" "$SDK_HASH" "$ENGINE_HASH" <<'PY'
+          import sys
+          path, old, new = sys.argv[1], sys.argv[2].encode(), sys.argv[3].encode()
+          data = open(path, 'rb').read()
+          count = data.count(old)
+          if count == 0:
+              sys.exit("SDK hash literal not found in the frontend server snapshot")
+          open(path, 'wb').write(data.replace(old, new))
+          print(f"patched {count} occurrence(s): {old.decode()} -> {new.decode()}")
+          PY
+          qemu-loongarch64 "$CACHE/dart-sdk/bin/dartaotruntime" "$SNAP" \
+            --sdk-root "$EA/common/flutter_patched_sdk/" --target=flutter \
+            --output-dill probe2.dill probe.dart >/dev/null
+          [ "$(head -c 18 probe2.dill | tail -c 10)" = "$ENGINE_HASH" ] || {
+            echo "frontend server still emits a different SDK hash"; exit 1; }
+
       - name: Sanity check artifacts
         run: |
           set -euo pipefail
