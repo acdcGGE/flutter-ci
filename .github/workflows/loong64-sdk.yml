@@ -118,6 +118,12 @@ jobs:
           chmod +x $EA/linux-loong64/gen_snapshot $EA/linux-loong64/flutter_tester \
             $EA/linux-loong64/impellerc $EA/linux-loong64/font-subset \
             $EA/linux-loong64-release/gen_snapshot $EA/linux-loong64-profile/gen_snapshot
+          # The engine cross build generates its frontend_server AOT snapshot with the
+          # host (x64) gen_snapshot. Both trees are built from the same Dart revision,
+          # so use the loong64 snapshot that ships in the Dart SDK instead.
+          cp flutter/bin/cache/dart-sdk/bin/snapshots/frontend_server_aot.dart.snapshot \
+             $EA/linux-loong64/frontend_server_aot.dart.snapshot
+          file $EA/linux-loong64/frontend_server_aot.dart.snapshot
           ls -la $EA/linux-loong64 $EA/linux-loong64-release $EA/common
 
       - name: Sanity check artifacts
@@ -136,7 +142,8 @@ jobs:
           test -d flutter/bin/cache/pkg/sky_engine
           test -d flutter/bin/cache/pkg/flutter_gpu
           test -x flutter/bin/cache/dart-sdk/bin/dart
-          file "$EA"/linux-loong64/gen_snapshot flutter/bin/cache/dart-sdk/bin/dart | tee /tmp/sanity.txt
+          file "$EA"/linux-loong64/gen_snapshot "$EA"/linux-loong64/frontend_server_aot.dart.snapshot \
+               flutter/bin/cache/dart-sdk/bin/dart | tee /tmp/sanity.txt
           grep -q LoongArch /tmp/sanity.txt || { echo "not LoongArch binaries"; exit 1; }
 
       - name: Download architecture independent packages
@@ -186,6 +193,8 @@ jobs:
           "$GITHUB_WORKSPACE/flutter/bin/flutter" build bundle
 
       - name: Package
+        env:
+          XZ_OPT: -T0 -6
         run: |
           set -euo pipefail
           tar -cJf "flutter_linux_loong64_3.50.1.tar.xz" flutter
