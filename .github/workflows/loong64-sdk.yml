@@ -130,7 +130,7 @@ jobs:
       - name: Align Dart CFE SDK hash with engine VM
         run: |
           set -euo pipefail
-          CACHE=flutter/bin/cache
+          CACHE=$GITHUB_WORKSPACE/flutter/bin/cache
           EA=$CACHE/artifacts/engine
           SNAP=$CACHE/dart-sdk/bin/snapshots/frontend_server_aot.dart.snapshot
           WORK=$(mktemp -d)
