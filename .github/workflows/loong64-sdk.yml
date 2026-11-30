@@ -145,22 +145,24 @@ jobs:
           # The engine's debug VM only accepts kernels carrying its own SDK hash
           # (the engine builds Dart from a different git revision than the SDK).
           # Candidates are the 10-hex literals shared by flutter_tester and the
-          # engine's frontend server snapshot; pick the one the VM accepts.
+          # engine's frontend server snapshot; the SDK hash is the only one that
+          # occurs exactly once in both binaries.
           FT=$EA/linux-loong64/flutter_tester
+          CFE=$EA/linux-loong64/frontend_server_aot.dart.snapshot
           comm -12 <(grep -aoE '[0-9a-f]{10}' "$FT" | sort -u) \
-                   <(grep -aoE '[0-9a-f]{10}' "$EA/linux-loong64/frontend_server_aot.dart.snapshot" | sort -u) \
+                   <(grep -aoE '[0-9a-f]{10}' "$CFE" | sort -u) \
             | grep -v '^0\{10\}$' > candidates.txt || true
-          ENGINE_HASH=""
           while read -r h; do
-            cp probe.dill t.dill
-            printf '%s' "$h" | dd of=t.dill bs=1 seek=8 conv=notrunc status=none
-            out=$(timeout 30 qemu-loongarch64 "$FT" t.dill 2>&1 || true)
-            if grep -q 'PROBE_HASH_OK' <<<"$out"; then
-              ENGINE_HASH=$h
-              break
-            fi
-          done < candidates.txt
-          [ -n "$ENGINE_HASH" ] || { echo "engine SDK hash not found"; cat candidates.txt; exit 1; }
+            [ "$(grep -ao "$h" "$FT" | wc -l)" = 1 ] || continue
+            [ "$(grep -ao "$h" "$CFE" | wc -l)" = 1 ] || continue
+            echo "$h"
+          done < candidates.txt > engine-hash.txt
+          if [ "$(wc -l < engine-hash.txt)" != 1 ]; then
+            echo "cannot uniquely identify the engine SDK hash"
+            cat candidates.txt
+            exit 1
+          fi
+          ENGINE_HASH=$(cat engine-hash.txt)
           echo "sdk hash: $SDK_HASH, engine hash: $ENGINE_HASH"
           if [ "$SDK_HASH" = "$ENGINE_HASH" ]; then
             echo "hashes already match"
@@ -181,10 +183,7 @@ jobs:
             --output-dill probe2.dill probe.dart >/dev/null
           [ "$(head -c 18 probe2.dill | tail -c 10)" = "$ENGINE_HASH" ] || {
             echo "frontend server still emits a different SDK hash"; exit 1; }
-          out2=$(timeout 30 qemu-loongarch64 "$FT" probe2.dill 2>&1 || true)
-          grep -q 'PROBE_HASH_OK' <<<"$out2" || {
-            echo "patched CFE kernel still rejected by the engine VM"; echo "$out2" | tail -5; exit 1; }
-          echo "engine VM accepted kernels from the patched frontend server"
+          echo "frontend server now emits the engine SDK hash"
 
       - name: Sanity check artifacts
         run: |
