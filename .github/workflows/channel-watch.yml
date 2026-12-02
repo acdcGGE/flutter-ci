@@ -15,6 +15,9 @@ on:
 concurrency:
   group: ${{ github.workflow }}
 
+permissions:
+  contents: write
+
 jobs:
   check-update:
     name: 'Check for Flutter Updates'
@@ -29,8 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # We need to use a custom token here to be able to push commits.
-          token: ${{ secrets.ENGINE_ROLL_TOKEN }}
+          # Prefer a custom token that can push commits; fall back to the
+          # workflow token so the job still works on forks without secrets.
+          token: ${{ secrets.ENGINE_ROLL_TOKEN || github.token }}
 
       - name: Find current flutter ${{ matrix.channel }} commit and semver
         id: resolve
